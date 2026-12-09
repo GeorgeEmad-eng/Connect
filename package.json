@@ -1,0 +1,19 @@
+{
+  "name": "csen503-messaging",
+  "version": "1.0.0",
+  "description": "CSEN 503 real-time client-server messaging system (zero dependencies, Node >= 22.5)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings scripts/run.js",
+    "start:plain": "node --no-warnings server/index.js",
+    "cert": "node --no-warnings scripts/run.js --cert-only",
+    "test": "node --no-warnings --test",
+    "bench:protocols": "node --no-warnings experiments/bench.js protocols",
+    "bench:scale": "node --no-warnings experiments/bench.js scale",
+    "bench:crypto": "node --no-warnings experiments/bench.js crypto",
+    "bench:transport": "node --no-warnings experiments/bench.js transport"
+  }
+}
