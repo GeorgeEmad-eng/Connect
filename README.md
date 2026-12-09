@@ -1,2 +1,2 @@
-# animation-reels
-media project
+# Connect
+project chat-website focuses on networks
