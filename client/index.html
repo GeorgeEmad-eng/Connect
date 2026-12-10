@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relay chat</title>
+<link rel="stylesheet" href="/client/styles.css">
+</head>
+<body>
+<main id="auth" class="auth" hidden>
+  <form id="authForm" autocomplete="on">
+    <h1>Relay</h1>
+    <p class="muted">Real-time chat over your local network. Encryption is optional: turn it on per chat with the Key button.</p>
+    <label>Username <input id="u" name="username" autocomplete="username" required minlength="3" maxlength="24"></label>
+    <label>Password <input id="p" name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+    <div class="row"><button id="loginBtn" type="submit">Log in</button><button id="regBtn" type="button" class="ghost">Create account</button></div>
+    <p id="authErr" class="err" role="alert"></p>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <aside id="side" class="side">
+    <header>
+      <div><strong id="me"></strong><span id="status" class="status" data-s="disconnected">offline</span></div>
+      <button id="logout" class="ghost small">Log out</button>
+    </header>
+    <nav class="tabs"><button data-tab="chats" class="on">Chats</button><button data-tab="monitor">Monitor</button><button data-tab="lab">Lab</button></nav>
+    <section id="tab-chats">
+      <div class="row pad"><button id="newDm" class="small">New chat</button><button id="newGroup" class="small ghost">New group</button></div>
+      <ul id="convs" class="convs"></ul>
+    </section>
+    <section id="tab-monitor" hidden><pre id="monitor" class="mono pad"></pre></section>
+    <section id="tab-lab" hidden class="pad">
+      <p class="muted">Round-trip time from this device to the server over the chat connection.</p>
+      <div class="row"><label>Protocol <select id="labProto"><option value="json">A: JSON (text frame)</option><option value="bin">B: binary frame</option></select></label>
+      <button id="runLab" class="small">Run 50 pings</button></div>
+      <pre id="labOut" class="mono"></pre>
+    </section>
+  </aside>
+
+  <section id="chat" class="chat" hidden>
+    <header>
+      <button id="back" class="ghost small back">‹</button>
+      <div class="grow"><strong id="chatTitle"></strong><div id="chatSub" class="muted small-t"></div></div>
+      <label class="proto">Protocol <select id="proto"><option value="json">A: JSON</option><option value="bin">B: binary</option></select></label>
+      <button id="keyBtn" class="small ghost">Key</button>
+      <button id="membersBtn" class="small ghost" hidden>Members</button>
+    </header>
+    <div id="banner" class="banner" hidden></div>
+    <ol id="msgs" class="msgs"></ol>
+    <form id="composer" class="composer"><input id="text" autocomplete="off" placeholder="Message" maxlength="2000"><button type="submit">Send</button></form>
+  </section>
+  <section id="empty" class="chat empty"><p class="muted">Pick a conversation, or start a new one.</p></section>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p id="dlgErr" class="err"></p><div class="row end"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button id="dlgOk" value="ok">OK</button></div></form></dialog>
+<script type="module" src="/client/app.js"></script>
+</body>
+</html>
