@@ -99,8 +99,16 @@ export class MessagingService {
     const u = this.userByName(username); if (!u) throw new ServiceError('no_such_user', `no such user: ${username}`);
     if (u.id !== userId && m.role !== 'admin') throw new ServiceError('forbidden', 'only group admins can remove others');
     if (!this.membership(conv, u.id)) throw new ServiceError('bad_request', 'user is not a member');
-    this.db.prepare('DELETE FROM members WHERE conversation_id=? AND user_id=?').run(conv, u.id);
-    this.db.prepare('DELETE FROM receipts WHERE conversation_id=? AND user_id=?').run(conv, u.id);
+    tx(this.db, () => {
+      this.db.prepare('DELETE FROM members WHERE conversation_id=? AND user_id=?').run(conv, u.id);
+      this.db.prepare('DELETE FROM receipts WHERE conversation_id=? AND user_id=?').run(conv, u.id);
+      // a group must never be left without an admin: if the last admin left or was removed, the longest-standing member becomes admin
+      const admins = this.db.prepare("SELECT COUNT(*) AS n FROM members WHERE conversation_id=? AND role='admin'").get(conv).n;
+      if (!admins) {
+        const next = this.db.prepare('SELECT user_id FROM members WHERE conversation_id=? ORDER BY joined_at, user_id LIMIT 1').get(conv);
+        if (next) this.db.prepare("UPDATE members SET role='admin' WHERE conversation_id=? AND user_id=?").run(conv, next.user_id);
+      }
+    });
     return u.id;
   }
 
