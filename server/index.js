@@ -20,7 +20,7 @@ import { startLab } from './lab.js';
 import { decode, encode, ProtocolError } from '../shared/protocols.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
 export function createApp({ dbFile = ':memory:', tls = null, rateLimit = {}, heartbeat = {}, logMessages = process.env.LOG_MESSAGES === '1' } = {}) {
   // Liveness: ping every pingMs; a connection that sent NOTHING (not even a pong) for idleMs is dead and is dropped.
@@ -181,7 +181,7 @@ export function createApp({ dbFile = ':memory:', tls = null, rateLimit = {}, hea
       if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, metrics.snapshot({ online: [...online.keys()].length }));
       if (req.method === 'GET' && url.pathname === '/healthz') return json(res, 200, { ok: true });
       if (req.method === 'GET') {
-        let p = url.pathname === '/' ? '/client/index.html' : url.pathname;
+        let p = url.pathname === '/' ? '/client/index.html' : url.pathname === '/monitor' ? '/client/monitor.html' : url.pathname;
         if (!(p.startsWith('/client/') || p.startsWith('/shared/'))) return json(res, 404, { error: 'not found' });
         const file = join(ROOT, normalize(p).replace(/^(\.\.[/\\])+/, ''));
         if (!file.startsWith(ROOT)) return json(res, 403, { error: 'forbidden' });
