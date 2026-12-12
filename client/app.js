@@ -4,7 +4,10 @@ const $ = (id) => document.getElementById(id);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
 const pass = { get: (c) => { try { return sessionStorage.getItem('pw:' + c); } catch { return null; } }, set: (c, v) => { try { sessionStorage.setItem('pw:' + c, v); } catch {} }, del: (c) => { try { sessionStorage.removeItem('pw:' + c); } catch {} } };
 
-let client = null, current = null, unread = new Map(), monitorTimer = null;
+let client = null, current = null;
+const titles = new Map(), leaving = new Set();      // conversation titles (for messages after a group disappears); groups this user is leaving on purpose
+let toastTimer = null;
+function toast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3500); }
 const wsUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const looking = () => document.visibilityState === 'visible' && document.hasFocus();
@@ -28,6 +31,12 @@ function start(token, username) {
   $('proto').value = client.proto; $('labProto').value = client.proto;
   client.on('status', (s) => { const el = $('status'); el.dataset.s = s; el.textContent = s === 'connected' ? 'online' : s; });
   client.on('conversations', renderConvs);
+  client.on('removed', (id) => {                                   // this user left a group, or an admin removed them
+    const name = titles.get(id) ?? 'the group', wasLeaving = leaving.delete(id);
+    pass.del(id);
+    if (id === current) closeChat();
+    toast(wasLeaving ? `You left “${name}”` : `You were removed from “${name}”`);
+  });
   client.on('update', (conv) => { if (conv === current) renderMsgs(); else renderConvs(); });
   client.on('synced', (conv) => { if (conv === current) renderMsgs(); });
   client.on('auth_failed', () => { store.del('token'); location.reload(); });
@@ -44,9 +53,10 @@ function renderConvs() {
   const ul = $('convs'); ul.innerHTML = '';
   for (const c of client.conversations()) {
     const unreadN = c.id === current && looking() ? 0 : client.unread(c.id);
+    titles.set(c.id, convTitle(c));
     const li = document.createElement('li'); li.className = c.id === current ? 'on' : '';
     const last = client.messages(c.id).at(-1);
-    li.innerHTML = `<div><div class="t">${esc(convTitle(c))}</div><div class="muted small-t">${c.type === 'group' ? c.members.length + ' members' : 'private'}${last?.text ? ' · ' + esc(last.text.slice(0, 28)) : last ? ' · 🔒' : ''}</div></div>${unreadN ? `<span class="badge">${unreadN}</span>` : ''}`;
+    li.innerHTML = `<div><div class="t">${esc(convTitle(c))}</div><div class="muted small-t">${c.type === 'group' ? c.members.length + ' members' : 'private'}${last?.text ? ' · ' + esc(last.text.replace(/\s+/g, ' ').slice(0, 28)) : last ? ' · 🔒' : ''}</div></div>${unreadN ? `<span class="badge">${unreadN}</span>` : ''}`;
     li.onclick = () => openConv(c.id); ul.append(li);
   }
 }
@@ -58,24 +68,23 @@ function openConv(id) {
   if (!client.hasKey(id) && pass.get(id) && client.cryptoAvailable()) client.setPassphrase(id, pass.get(id));
   renderConvs(); renderMsgs();                  // no key prompt: a chat works in plain text until someone turns encryption on
 }
-$('back').onclick = () => { current = null; $('app').classList.remove('in-chat'); $('chat').hidden = true; $('empty').hidden = false; renderConvs(); };
+function closeChat() { current = null; $('app').classList.remove('in-chat'); $('chat').hidden = true; $('empty').hidden = false; renderConvs(); }
+$('back').onclick = closeChat;
 
 function showBanner(t) { const b = $('banner'); b.textContent = t; b.hidden = !t; if (t) setTimeout(() => { if (b.textContent === t) b.hidden = true; }, 6000); }
 
-const LOCK_MSG = 'This chat has encrypted messages. Tap Key and enter the passphrase to read them.';
 function renderMsgs() {
   if (!current || !client.convs.has(current)) return;
   const c = client.convs.get(current), list = $('msgs'), atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const keyed = client.hasKey(current), locked = !client.canRead(current);   // locked: some messages are encrypted and this device has no key yet
-  $('chatSub').textContent = keyed ? '🔒 End-to-end encrypted · AES-256-GCM' : locked ? 'Some messages are encrypted · tap Key to unlock' : 'Not encrypted · tap Key to turn encryption on';
+  $('chatSub').textContent = c.type === 'group' ? `${c.members.length} members · ${c.members.join(', ')}` : 'private chat';
   $('keyBtn').textContent = keyed ? '🔒 Key' : 'Key';
   if (looking() && !locked) client.markRead(current);               // read receipt: only when the tab is in view and every message is readable
-  const bn = $('banner'); if (locked) { bn.textContent = LOCK_MSG; bn.hidden = false; } else if (bn.textContent === LOCK_MSG) bn.hidden = true;
   $('composer').querySelector('button').disabled = false;           // sending never requires a key
   list.innerHTML = '';
   for (const m of client.messages(current)) {
     const li = document.createElement('li'); li.className = `msg${m.mine ? ' mine' : ''}${m.state === 'failed' ? ' failed' : ''}`;
-    const body = m.text != null ? esc(m.text) : `<span class="locked">${m.error === 'decrypt_failed' ? 'Could not decrypt (wrong key or tampered)' : '🔒 Encrypted: tap Key to read'}</span>`;
+    const body = m.text != null ? `<div class="body">${esc(m.text)}</div>` : `<div class="locked">${m.error === 'decrypt_failed' ? 'Could not decrypt (wrong key or tampered)' : '🔒 Encrypted: tap Key to read'}</div>`;
     const tk = m.mine ? client.ticks(m) : '';
     const state = tk === 'pending' ? '<span class="tick pending" title="Sending">🕓</span>'
       : tk === 'failed' ? `failed <button class="retry" data-id="${m.id}">retry</button>`
@@ -88,9 +97,15 @@ function renderMsgs() {
   list.querySelectorAll('.retry').forEach((b) => (b.onclick = () => client.retry(b.dataset.id)));
   if (atBottom) list.scrollTop = list.scrollHeight;
 }
+const ta = $('text');
+const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+ta.addEventListener('input', autosize);
+ta.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); $('composer').requestSubmit(); }
+});
 $('composer').addEventListener('submit', async (e) => {
-  e.preventDefault(); const t = $('text').value.trim(); if (!t || !current) return;
-  $('text').value = '';
+  e.preventDefault(); const t = ta.value.trim(); if (!t || !current) return;
+  ta.value = ''; autosize();
   try { await client.send(current, t); } catch (err) { showBanner(err.message); }
   $('msgs').scrollTop = $('msgs').scrollHeight;
 });
@@ -108,10 +123,10 @@ function dialog(title, bodyHtml, onOk, okLabel = 'OK') {
   $('dlgForm').onsubmit = async (e) => { if (e.submitter?.value !== 'ok') return; e.preventDefault(); try { await onOk(); d.close(); } catch (err) { $('dlgErr').textContent = err.message; } };
   d.querySelector('input')?.focus();
 }
-async function userChips(multi) {
+async function userChips(multi, exclude = []) {
   const r = await fetch('/api/users', { headers: { authorization: 'Bearer ' + store.get('token') } });
-  const users = (await r.json()).users.filter((u) => u !== client.username), picked = new Set();
-  return { html: `<div class="chips" id="chips">${users.map((u) => `<span class="chip" data-u="${esc(u)}">${esc(u)}</span>`).join('') || '<span class="muted">No other users yet.</span>'}</div>`, picked, bind() { $('chips').onclick = (e) => { const u = e.target.dataset.u; if (!u) return; if (!multi) picked.clear(), $('chips').querySelectorAll('.chip').forEach((c) => c.classList.remove('on')); picked.has(u) ? picked.delete(u) : picked.add(u); e.target.classList.toggle('on', picked.has(u)); }; } };
+  const users = (await r.json()).users.filter((u) => u !== client.username && !exclude.includes(u)), picked = new Set();
+  return { html: `<div class="chips" id="chips">${users.map((u) => `<span class="chip" data-u="${esc(u)}">${esc(u)}</span>`).join('') || `<span class="muted">${exclude.length ? 'Everyone is already in this group.' : 'No other users yet.'}</span>`}</div>`, picked, bind() { $('chips').onclick = (e) => { const u = e.target.dataset.u; if (!u) return; if (!multi) picked.clear(), $('chips').querySelectorAll('.chip').forEach((c) => c.classList.remove('on')); picked.has(u) ? picked.delete(u) : picked.add(u); e.target.classList.toggle('on', picked.has(u)); }; } };
 }
 $('newDm').onclick = async () => { const u = await userChips(false); dialog('New private chat', u.html, () => { if (!u.picked.size) throw new Error('Pick a user'); client.openDm([...u.picked][0]); }, 'Open'); u.bind(); };
 $('newGroup').onclick = async () => { const u = await userChips(true); dialog('New group', `<input id="gt" placeholder="Group name" maxlength="80">${u.html}`, () => { const t = $('gt').value.trim(); if (!t) throw new Error('Name the group'); client.createGroup(t, [...u.picked]); }, 'Create'); u.bind(); };
@@ -124,29 +139,36 @@ function askKey(id) {
 }
 $('keyBtn').onclick = () => current && askKey(current);
 $('membersBtn').onclick = async () => {
-  const c = client.convs.get(current), admin = c.admins.includes(client.username);
-  const u = admin ? await userChips(false) : null;
-  dialog(c.title, `<p>${c.members.map((m) => esc(m) + (c.admins.includes(m) ? ' (admin)' : '')).join(', ')}</p>${admin ? '<p class="muted">Add a member (they see history from the moment they join and need the passphrase). Removing someone does not change the passphrase: rotate it.</p>' + u.html : ''}`,
-    () => { if (admin && u.picked.size) client.addMember(current, [...u.picked][0]); }, admin ? 'Add selected' : 'Close');
+  const c = client.convs.get(current); if (!c) return;
+  const admin = c.admins.includes(client.username);
+  const u = admin ? await userChips(true, c.members) : null;           // admins pick from people not yet in the group
+  const people = c.members.map((m) => `<span class="chip static${c.admins.includes(m) ? ' admin' : ''}">${esc(m)}${c.admins.includes(m) ? ' · admin' : ''}${m === client.username ? ' · you' : ''}</span>`).join('');
+  dialog(c.title, `<div class="chips">${people}</div>` + (admin
+      ? `<p class="muted small-t">Only admins can add members. A new member sees history from the moment they join and needs the passphrase if the chat is encrypted. Removing someone does not change the passphrase: rotate it.</p>${u.html}`
+      : '<p class="muted small-t">Only group admins can add members.</p>')
+    + '<p class="leave-row"><button type="button" id="leaveBtn" class="danger small">Leave group</button></p>',
+    () => { if (admin) for (const name of u.picked) client.addMember(current, name); }, admin ? 'Add selected' : 'Close');
   u?.bind();
+  armLeave(c);
 };
+/** Two taps to leave (the first arms the button) so nobody leaves by accident. */
+function armLeave(c) {
+  const b = $('leaveBtn'); let armed = false, timer = null;
+  const onlyAdmin = c.admins.length === 1 && c.admins[0] === client.username && c.members.length > 1;
+  b.onclick = () => {
+    if (!armed) {
+      armed = true; b.textContent = onlyAdmin ? 'Tap again to leave (another member becomes admin)' : 'Tap again to leave';
+      timer = setTimeout(() => { armed = false; b.textContent = 'Leave group'; }, 5000); return;
+    }
+    clearTimeout(timer); leaving.add(c.id); client.leaveGroup(c.id); $('dlg').close();
+  };
+}
 
-/* ---------- tabs, monitor, lab ---------- */
+/* ---------- tabs and lab (the server monitor is its own page: /monitor, linked from the tab bar) ---------- */
 document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['chats', 'monitor', 'lab']) $('tab-' + t).hidden = t !== b.dataset.tab;
-  clearInterval(monitorTimer);
-  if (b.dataset.tab === 'monitor') { const poll = async () => { try { const m = await (await fetch('/metrics')).json(); $('monitor').textContent = fmtMonitor(m); } catch { $('monitor').textContent = 'server unreachable'; } }; poll(); monitorTimer = setInterval(poll, 1000); }
+  for (const t of ['chats', 'lab']) $('tab-' + t).hidden = t !== b.dataset.tab;
 }));
-function fmtMonitor(m) {
-  const c = m.counters, r = m.rates;
-  return [`uptime              ${m.uptimeSec}s`, `active connections   ${m.activeConnections}`, `users online        ${m.online}`, '',
-    `messages in         ${c.messagesIn}  (${r.messagesInPerSec}/s)`, `deliveries          ${c.messagesDelivered}  (${r.messagesDeliveredPerSec}/s)`, `duplicates dropped  ${c.duplicatesRejected}`,
-    `bytes in            ${c.bytesIn}  (${r.bytesInPerSec} B/s)`, `bytes out           ${c.bytesOut}  (${r.bytesOutPerSec} B/s)`,
-    `protocol errors     ${c.protocolErrors}`, `dead peers dropped  ${c.heartbeatDrops}`, `auth failures       ${c.authFailures}`, `connections total   ${c.connectionsTotal}`, '',
-    `frames json / bin   ${m.byProtocol.json.framesIn} / ${m.byProtocol.bin.framesIn}`, `server memory       ${m.process.rssMB} MB`, '', 'recent events:',
-    ...m.recentEvents.slice(-8).reverse().map((e) => `  ${new Date(e.t).toLocaleTimeString()} ${e.kind} ${e.detail}`)].join('\n');
-}
 $('runLab').onclick = async () => {
   const out = $('labOut'), prev = client.proto; client.setProtocol($('labProto').value); out.textContent = 'running…';
   const rtts = []; const N = 50;

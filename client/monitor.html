@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f1f">
+<title>Connect - Server monitor</title>
+<link rel="icon" href="/client/icon.png">
+<link rel="stylesheet" href="/client/styles.css">
+<style>
+  body{overflow:auto;height:auto}.wrap{max-width:1100px;margin:0 auto;padding:1rem}
+  header.top{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}header.top img{height:56px;width:auto;border-radius:10px}
+  header.top h1{margin:0;font-size:22px;flex:1;min-width:140px}.live{display:flex;align-items:center;gap:.5rem;font-size:13px;color:var(--muted)}
+  .back{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:.4em .8em;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}.back:hover{border-color:var(--accent)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 1.2s infinite}.dot.bad{background:var(--bad);animation:none}
+  @keyframes pulse{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.8rem}.card .v{font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .card .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.card.big .v{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:44px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.8rem;overflow:auto}.panel h2{margin:0 0 .5rem;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  svg.spark{width:100%;height:70px;display:block}.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.2rem 1rem;font-size:13px}.counters div{display:flex;justify-content:space-between;border-bottom:1px dotted var(--line);padding:.15rem 0}
+  .events{font-family:var(--mono);font-size:12px;white-space:pre-wrap;margin:0;max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="/client/logo.jpg" alt="Connect">
+    <h1>Server monitor</h1>
+    <div class="live"><span id="dot" class="dot"></span><span id="liveTxt">connecting…</span></div>
+    <a class="back" href="/">← Back to chat</a>
+  </header>
+
+  <section class="cards">
+    <div class="card big"><div class="l">Active connections</div><div class="v" id="active">–</div></div>
+    <div class="card"><div class="l">Users online</div><div class="v" id="online">–</div></div>
+    <div class="card"><div class="l">Messages in / s</div><div class="v" id="mps">–</div></div>
+    <div class="card"><div class="l">Deliveries / s</div><div class="v" id="dps">–</div></div>
+    <div class="card"><div class="l">Bytes in / s</div><div class="v" id="bin">–</div></div>
+    <div class="card"><div class="l">Bytes out / s</div><div class="v" id="bout">–</div></div>
+    <div class="card"><div class="l">Uptime</div><div class="v" id="up">–</div></div>
+    <div class="card"><div class="l">Server memory</div><div class="v" id="mem">–</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel"><h2>Active connections, last 60 s</h2><svg id="s1" class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <div class="panel"><h2>Messages in per second, last 60 s</h2><svg id="s2" class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel"><h2>Counters</h2><div class="counters" id="counters"></div></div>
+    <div class="panel"><h2>Recent events</h2><pre id="events" class="events"></pre></div>
+  </section>
+</div>
+<script src="/client/monitor.js"></script>
+</body>
+</html>

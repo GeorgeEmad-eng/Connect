@@ -143,7 +143,10 @@ export class ChatClient {
   }
 
   #upsertConv(c) {
-    if (c.removed) { this.convs.delete(c.id); this.#emit('conversations', this.conversations()); return; }
+    if (c.removed) {                                   // left the group, or an admin removed us: forget its local data too
+      this.convs.delete(c.id); this.log.delete(c.id); this.recv.delete(c.id); this.keys.delete(c.id); this.syncing.delete(c.id); this.rq.delete(c.id);
+      this.#emit('removed', c.id); this.#emit('conversations', this.conversations()); return;
+    }
     this.convs.set(c.id, c);
     if (!this.recv.has(c.id)) this.recv.set(c.id, { contig: 0, above: new Set() });
     const r = this.recv.get(c.id); if (r.contig < c.firstSeq - 1) { r.contig = c.firstSeq - 1; this.#advance(r); }
@@ -286,6 +289,8 @@ export class ChatClient {
   createGroup(title, members) { this.#send({ t: 'group.create', title, members }); }
   addMember(conv, user) { this.#send({ t: 'group.add', conv, user }); }
   removeMember(conv, user) { this.#send({ t: 'group.remove', conv, user }); }
+  /** Leave a group (any member may; the server hands admin rights on if the last admin leaves). */
+  leaveGroup(conv) { this.#send({ t: 'group.remove', conv, user: this.username }); }
   ping() { this.#send({ t: 'ping', ts: Date.now() }); }
 
   /** Messages of a conversation in display order (confirmed by seq, then pending by local time). */
