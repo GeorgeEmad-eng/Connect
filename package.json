@@ -1,7 +1,7 @@
 {
-  "name": "csen503-messaging",
+  "name": "connect",
   "version": "1.0.0",
-  "description": "CSEN 503 real-time client-server messaging system (zero dependencies, Node >= 22.5)",
+  "description": "Connect - CSEN 503 real-time client-server messaging system (zero dependencies, Node >= 22.5)",
   "type": "module",
   "engines": {
     "node": ">=22.5"

@@ -95,19 +95,19 @@ const port = Number(opts.port ?? process.env.PORT ?? 8080);
 const { startServer } = await import('../server/index.js');
 function banner() {
   const line = '─'.repeat(64);
-  console.log(`\n${line}\n  Relay chat is running\n${line}`);
+  console.log(`\n${line}\n  Connect is running\n${line}`);
   console.log(`  This computer :  ${scheme}://localhost:${port}`);
   if (ips.length) for (const a of ips) console.log(`  Phones (Wi-Fi):  ${scheme}://${a}:${port}${a === mainIp && ips.length > 1 ? '   <- most likely' : ''}`);
   else console.log('  No Wi-Fi/LAN address found: connect the laptop to the same Wi-Fi as the phones.');
-  console.log(`  Live metrics  :  ${scheme}://localhost:${port}/metrics   (or the Monitor tab in the app)`);
+  console.log(`  Live monitor  :  ${scheme}://localhost:${port}/monitor   (also linked in the app: Monitor)`);
   console.log(`  Stop          :  press Ctrl+C\n${line}`);
   if (scheme === 'https') console.log('  First visit on each device: accept the certificate warning once\n  (Chrome: Advanced > Proceed.  Safari: Show Details > visit this website).');
   else console.log('  Running WITHOUT HTTPS: chat works, but phones cannot turn encryption on (needs https).');
 
   if (process.platform === 'win32') {
     const has = (n) => { try { return spawnSync('netsh', ['advfirewall', 'firewall', 'show', 'rule', `name=${n}`], { stdio: 'ignore' }).status === 0; } catch { return true; } };
-    if (!has('Relay chat') && !has('Chat server 8080'))
-      console.log(`\n  If phones cannot connect, allow the port once. In an ADMINISTRATOR PowerShell run:\n  netsh advfirewall firewall add rule name="Relay chat" dir=in action=allow protocol=TCP localport=${port} profile=private,public`);
+    if (!has('Connect chat') && !has('Relay chat') && !has('Chat server 8080'))
+      console.log(`\n  If phones cannot connect, allow the port once. In an ADMINISTRATOR PowerShell run:\n  netsh advfirewall firewall add rule name="Connect chat" dir=in action=allow protocol=TCP localport=${port} profile=private,public`);
   }
   console.log('');
 }
